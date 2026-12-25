@@ -1,0 +1,30 @@
+name: Pagina
+on:
+  workflow_dispatch:
+  schedule: # medianoche en Bogotá = 05:00 UTC; se repite por si GitHub se salta alguna
+    - cron: '2,20,45 5 26 12 *'
+    - cron: '15 6-16 26 12 *'
+permissions: {contents: write, pages: write, id-token: write}
+concurrency: {group: pages}
+jobs:
+  publicar:
+    runs-on: ubuntu-latest
+    environment: {name: github-pages, url: '${{ steps.d.outputs.page_url }}'}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Elegir contenido
+        id: c
+        run: |
+          mkdir _site
+          if [ "$(date +%s)" -lt "$(date -d 2026-12-26T05:00:00Z +%s)" ]; then
+            git fetch --depth 1 origin regalo && git archive FETCH_HEAD | tar x -C _site
+          else
+            cp index.html fin.html _site/; echo "cerrar=si" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/upload-pages-artifact@v3
+        with: {path: _site, retention-days: 1}
+      - id: d
+        uses: actions/deploy-pages@v4
+      - name: Borrar las fotos del repositorio
+        if: steps.c.outputs.cerrar == 'si'
+        run: git push origin --delete regalo || true
